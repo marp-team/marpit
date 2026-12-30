@@ -82,6 +82,49 @@ describe('Marpit comment plugin', () => {
           })
         })
       })
+
+      it('handles extra delimiter hyphens and preserves separated hyphens', () => {
+        const [block] = markdown.parse('  <!----  -note-  ---->')
+        expect(block.content).toBe('-note-')
+
+        const [inline] = markdown.parseInline('x<!----note----><!---->y')
+        expect(inline.children).toHaveLength(4)
+        expect(inline.children[0].type).toBe('text')
+        expect(inline.children[0].content).toBe('x')
+        expect(inline.children[1].type).toBe('marpit_comment')
+        expect(inline.children[1].content).toBe('note')
+        expect(inline.children[2].type).toBe('marpit_comment')
+        expect(inline.children[2].content).toBe('')
+        expect(inline.children[3].type).toBe('text')
+        expect(inline.children[3].content).toBe('y')
+      })
+
+      it('keeps unclosed block comments hidden with empty content', () => {
+        const [block] = markdown.parse('<!-- unclosed')
+        expect(block).toMatchObject({
+          type: 'marpit_comment',
+          hidden: true,
+          content: '',
+        })
+      })
+
+      it('leaves unclosed inline comments as text', () => {
+        expect(markdown.renderInline('x<!-- one <!-- two')).toBe(
+          'x&lt;!-- one &lt;!-- two',
+        )
+      })
+
+      it('only consumes an inline comment at the current position', () => {
+        expect(markdown.renderInline('x<! y<!-- note -->z')).toBe('x&lt;! yz')
+      })
+
+      it('parses large comment immediately', () => {
+        const startTime = Date.now()
+        markdown.parse(`<!--${' '.repeat(1000)}${'-'.repeat(2000)}>`)
+
+        const processTime = Date.now() - startTime
+        expect(processTime).toBeLessThan(500)
+      })
     })
   })
 })
