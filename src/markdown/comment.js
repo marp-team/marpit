@@ -2,9 +2,15 @@
 import marpitPlugin from '../plugin'
 import { yaml } from './directives/yaml'
 
-const commentMatcher = /<!--+\s*([\s\S]*?)\s*--+>/
-const commentMatcherOpening = /^<!--/
-const commentMatcherClosing = /-->/
+const opening = '<!--'
+const closing = '-->'
+
+function commentContent(src, start, end) {
+  while (start < end && src[start] === '-') start += 1
+  while (end > start && src[end - 1] === '-') end -= 1
+
+  return src.slice(start, end).trim()
+}
 
 const magicCommentMatchers = [
   // Prettier
@@ -59,12 +65,12 @@ function _comment(md) {
       let line = state.src.slice(pos, max)
 
       // Match to opening element
-      if (!commentMatcherOpening.test(line)) return false
+      if (!line.startsWith(opening)) return false
       if (silent) return true
 
       // Parse ending element
       let nextLine = startLine + 1
-      if (!commentMatcherClosing.test(line)) {
+      if (!line.includes(closing)) {
         while (nextLine < endLine) {
           if (state.sCount[nextLine] < state.blkIndent) break
 
@@ -73,7 +79,7 @@ function _comment(md) {
           line = state.src.slice(pos, max)
           nextLine += 1
 
-          if (commentMatcherClosing.test(line)) break
+          if (line.includes(closing)) break
         }
       }
 
@@ -85,42 +91,48 @@ function _comment(md) {
       token.markup = state.getLines(startLine, nextLine, state.blkIndent, true)
       token.hidden = true
 
-      const matchedContent = commentMatcher.exec(token.markup)
-      token.content = matchedContent ? matchedContent[1].trim() : ''
+      const start = token.markup.indexOf(opening) + opening.length
+      const end = token.markup.indexOf(closing, start)
+      token.content = end < 0 ? '' : commentContent(token.markup, start, end)
       parse(token, token.content)
 
       return true
     },
   )
 
+  // Avoid rescanning the same suffix for subsequent unclosed inline comments
+  const unclosedFrom = new WeakMap()
+
   md.inline.ruler.before(
     'html_inline',
     'marpit_inline_comment',
     (state, silent) => {
-      const { posMax, src } = state
+      const { pos, posMax, src } = state
+      if (!src.startsWith(opening, pos)) return false
 
-      // Quick fail by checking `<` and `!`
-      if (
-        state.pos + 2 >= posMax ||
-        src.charCodeAt(state.pos) !== 0x3c ||
-        src.charCodeAt(state.pos + 1) !== 0x21
-      )
+      const start = pos + opening.length
+      if (start >= (unclosedFrom.get(state) ?? Infinity)) return false
+
+      const end = src.indexOf(closing, start)
+      if (end < 0) {
+        unclosedFrom.set(state, start)
         return false
+      }
 
-      const match = src.slice(state.pos).match(commentMatcher)
-      if (!match) return false
+      const next = end + closing.length
+      if (next > posMax) return false
 
       if (!silent) {
         const token = state.push('marpit_comment', '', 0)
 
         token.hidden = true
-        token.markup = src.slice(state.pos, state.pos + match[0].length)
-        token.content = match[1].trim()
+        token.markup = src.slice(pos, next)
+        token.content = commentContent(src, start, end)
 
         parse(token, token.content)
       }
 
-      state.pos += match[0].length
+      state.pos = next
       return true
     },
   )
