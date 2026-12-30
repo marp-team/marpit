@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## v3.2.4 - 2026-12-30
+
 ### Changed
 
 - Upgrade Node.js and dependent packages ([#482](https://github.com/marp-team/marpit/pull/482))
