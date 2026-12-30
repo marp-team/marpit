@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { comment } from '../../src/markdown/comment'
 import parseDirectives from '../../src/markdown/directives/parse'
@@ -99,8 +99,10 @@ describe('Marpit heading divider plugin', () => {
       }
 
       it('renders four <section> elements', () => {
-        const $ = load(mdWithSlide(marpitStub(4)).render(markdownText))
-        expect($('section')).toHaveLength(4)
+        const doc = createDocument(
+          mdWithSlide(marpitStub(4)).render(markdownText),
+        )
+        expect(doc.querySelectorAll('section')).toHaveLength(4)
       })
 
       it('maps corresponded line of slide to heading', () => {

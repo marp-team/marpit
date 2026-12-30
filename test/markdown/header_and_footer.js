@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { comment } from '../../src/markdown/comment'
 import applyDirectives from '../../src/markdown/directives/apply'
@@ -35,36 +35,35 @@ describe('Marpit header and footer plugin', () => {
       `<!-- header: "${header}" -->\n# Page 1\n\n---\n\n# Page 2`
 
     it('appends <header> element to each slide', () => {
-      const $ = load(md().render(markdown('text')))
+      const doc = createDocument(md().render(markdown('text')))
 
-      $('section').each((i, elm) => {
-        const children = $(elm).children()
-        const firstChild = children.first()
+      for (const section of Array.from(doc.querySelectorAll('section'))) {
+        const firstChild = section.firstElementChild
 
-        expect(firstChild.get(0).tagName).toBe('header')
-        expect(firstChild.html()).toBe('text')
-      })
+        expect(firstChild.localName).toBe('header')
+        expect(firstChild.innerHTML).toBe('text')
+      }
     })
 
     it('renders tags when it includes inline markdown syntax', () => {
       const mdText = '**bold** _italic_ ![image](https://example.com/image.jpg)'
-      const $ = load(md().render(markdown(mdText)))
+      const doc = createDocument(md().render(markdown(mdText)))
 
-      $('section').each((i, elm) => {
-        const header = $(elm).children().first()
+      for (const section of Array.from(doc.querySelectorAll('section'))) {
+        const header = section.firstElementChild
 
-        const img = header.find('img')
+        const img = header.querySelectorAll('img')
 
-        expect(header.find('strong')).toHaveLength(1)
-        expect(header.find('em')).toHaveLength(1)
+        expect(header.querySelectorAll('strong')).toHaveLength(1)
+        expect(header.querySelectorAll('em')).toHaveLength(1)
         expect(img).toHaveLength(1)
-        expect(img.attr('src')).toBe('https://example.com/image.jpg')
-      })
+        expect(img[0].getAttribute('src')).toBe('https://example.com/image.jpg')
+      }
     })
 
     it('ignores invalid directives like defined as object', () => {
-      const $ = load(md().render('<!-- header: ["test"] -->'))
-      expect($('header')).toHaveLength(0)
+      const doc = createDocument(md().render('<!-- header: ["test"] -->'))
+      expect(doc.querySelectorAll('header')).toHaveLength(0)
     })
   })
 
@@ -73,36 +72,35 @@ describe('Marpit header and footer plugin', () => {
       `<!-- footer: "${footer}" -->\n# Page 1\n\n---\n\n# Page 2`
 
     it('prepends <footer> element to each slide', () => {
-      const $ = load(md().render(markdown('text')))
+      const doc = createDocument(md().render(markdown('text')))
 
-      $('section').each((i, elm) => {
-        const children = $(elm).children()
-        const lastChild = children.last()
+      for (const section of Array.from(doc.querySelectorAll('section'))) {
+        const lastChild = section.lastElementChild
 
-        expect(lastChild.get(0).tagName).toBe('footer')
-        expect(lastChild.html()).toBe('text')
-      })
+        expect(lastChild.localName).toBe('footer')
+        expect(lastChild.innerHTML).toBe('text')
+      }
     })
 
     it('renders tags when it includes inline markdown syntax', () => {
       const mdText = '**bold** _italic_ ![image](https://example.com/image.jpg)'
-      const $ = load(md().render(markdown(mdText)))
+      const doc = createDocument(md().render(markdown(mdText)))
 
-      $('section').each((i, elm) => {
-        const footer = $(elm).children().last()
+      for (const section of Array.from(doc.querySelectorAll('section'))) {
+        const footer = section.lastElementChild
 
-        const img = footer.find('img')
+        const img = footer.querySelectorAll('img')
 
-        expect(footer.find('strong')).toHaveLength(1)
-        expect(footer.find('em')).toHaveLength(1)
+        expect(footer.querySelectorAll('strong')).toHaveLength(1)
+        expect(footer.querySelectorAll('em')).toHaveLength(1)
         expect(img).toHaveLength(1)
-        expect(img.attr('src')).toBe('https://example.com/image.jpg')
-      })
+        expect(img[0].getAttribute('src')).toBe('https://example.com/image.jpg')
+      }
     })
 
     it('ignores invalid directives like defined as object', () => {
-      const $ = load(md().render('<!-- footer: ["test"] -->'))
-      expect($('footer')).toHaveLength(0)
+      const doc = createDocument(md().render('<!-- footer: ["test"] -->'))
+      expect(doc.querySelectorAll('footer')).toHaveLength(0)
     })
   })
 })

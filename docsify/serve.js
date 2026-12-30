@@ -34,11 +34,15 @@ const wsScript = `
 `
 
 // Build docsify style and watch changes
-chokidar.watch('**/*.scss', { cwd: __dirname }).on('all', debounce(build, 250))
+chokidar
+  .watch(__dirname, {
+    ignored: (file, stats) => stats?.isFile() && !file.endsWith('.scss'),
+  })
+  .on('all', debounce(build, 250))
 
 // Watch change of docs directory
 chokidar
-  .watch('**/*', { cwd: path.resolve(__dirname, '../docs') })
+  .watch(path.resolve(__dirname, '../docs'))
   .on('all', debounce(reload, 250))
 
 // Serve documentation

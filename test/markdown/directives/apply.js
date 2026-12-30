@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { comment } from '../../../src/markdown/comment'
 import applyDirectives from '../../../src/markdown/directives/apply'
@@ -66,14 +66,14 @@ describe('Marpit directives apply plugin', () => {
     }, {})
 
   it('applies directives to slide node', () => {
-    const $ = load(mdForTest().render(basicDirs))
-    const section = $('section').first()
-    const style = toObjStyle(section.attr('style'))
+    const doc = createDocument(mdForTest().render(basicDirs))
+    const section = doc.querySelector('section')
+    const style = toObjStyle(section.getAttribute('style'))
 
-    expect(section.is('.test')).toBe(true)
-    expect(section.attr('data-class')).toBe('test')
-    expect(section.attr('data-theme')).toBe('test_theme')
-    expect(section.attr('data-unknown-dir')).toBeUndefined()
+    expect(section.matches('.test')).toBe(true)
+    expect(section.getAttribute('data-class')).toBe('test')
+    expect(section.getAttribute('data-theme')).toBe('test_theme')
+    expect(section.getAttribute('data-unknown-dir')).toBeNull()
     expect(style['--class']).toBe('test')
     expect(style['--theme']).toBe('test_theme')
     expect(style['--unknown-dir']).not.toBe('directive')
@@ -83,11 +83,11 @@ describe('Marpit directives apply plugin', () => {
     const opts = { dataset: false }
 
     it('does not apply directives to data attributes', () => {
-      const $ = load(mdForTest(opts).render(basicDirs))
-      const section = $('section').first()
+      const doc = createDocument(mdForTest(opts).render(basicDirs))
+      const section = doc.querySelector('section')
 
-      expect(section.attr('data-class')).toBeUndefined()
-      expect(section.attr('data-theme')).toBeUndefined()
+      expect(section.getAttribute('data-class')).toBeNull()
+      expect(section.getAttribute('data-theme')).toBeNull()
     })
   })
 
@@ -95,10 +95,10 @@ describe('Marpit directives apply plugin', () => {
     const opts = { css: false }
 
     it('does not apply directives to CSS custom properties', () => {
-      const $ = load(mdForTest(opts).render(basicDirs))
-      const section = $('section').first()
+      const doc = createDocument(mdForTest(opts).render(basicDirs))
+      const section = doc.querySelector('section')
 
-      expect(section.attr('style')).toBeUndefined()
+      expect(section.getAttribute('style')).toBeNull()
     })
   })
 
@@ -113,25 +113,33 @@ describe('Marpit directives apply plugin', () => {
       `
 
       it('applies lang attribute to each section element', () => {
-        const $ = load(mdForTest().render(langDir))
-        const sections = $('section')
+        const doc = createDocument(mdForTest().render(langDir))
+        const sections = doc.querySelectorAll('section')
 
-        expect(sections.eq(0).attr('lang')).toBe('en-US')
-        expect(sections.eq(1).attr('lang')).toBe('en-US')
+        expect(sections[0].getAttribute('lang')).toBe('en-US')
+        expect(sections[1].getAttribute('lang')).toBe('en-US')
       })
 
       it('can override the language that is setting by `lang` constructor option', () => {
-        const $lang = load(md({ options: { lang: 'fr' } }).render(langDir))
-        expect($lang('section').first().attr('lang')).toBe('en-US')
+        const langDoc = createDocument(
+          md({ options: { lang: 'fr' } }).render(langDir),
+        )
+        expect(langDoc.querySelector('section').getAttribute('lang')).toBe(
+          'en-US',
+        )
       })
 
       context('when lang directive is not defined', () => {
         it('follows the lang option of Marpit instance', () => {
-          const $ = load(md({}).render(''))
-          expect($('section').first().attr('lang')).toBeUndefined()
+          const doc = createDocument(md({}).render(''))
+          expect(doc.querySelector('section').getAttribute('lang')).toBeNull()
 
-          const $lang = load(md({ options: { lang: 'en-US' } }).render(''))
-          expect($lang('section').first().attr('lang')).toBe('en-US')
+          const langDoc = createDocument(
+            md({ options: { lang: 'en-US' } }).render(''),
+          )
+          expect(langDoc.querySelector('section').getAttribute('lang')).toBe(
+            'en-US',
+          )
         })
       })
     })
@@ -151,9 +159,9 @@ describe('Marpit directives apply plugin', () => {
       `
 
       it('applies corresponding style to section element', () => {
-        const $ = load(mdForTest().render(bgDirs))
-        const section = $('section').first()
-        const style = toObjStyle(section.attr('style'))
+        const doc = createDocument(mdForTest().render(bgDirs))
+        const section = doc.querySelector('section')
+        const style = toObjStyle(section.getAttribute('style'))
 
         expect(style['background-color']).toBe('white')
         expect(style['background-image']).toBe('url(//example.com/a.jpg)')
@@ -168,9 +176,9 @@ describe('Marpit directives apply plugin', () => {
           '<!-- backgroundImage: "linear-gradient(to bottom, #fff, #000)" -->'
 
         it('assigns background image option as default value', () => {
-          const $ = load(mdForTest().render(bgDefaultDirs))
-          const section = $('section').first()
-          const style = toObjStyle(section.attr('style'))
+          const doc = createDocument(mdForTest().render(bgDefaultDirs))
+          const section = doc.querySelector('section')
+          const style = toObjStyle(section.getAttribute('style'))
 
           expect(style['background-position']).toBe('center')
           expect(style['background-repeat']).toBe('no-repeat')
@@ -200,11 +208,17 @@ describe('Marpit directives apply plugin', () => {
         `
 
         it('ignores background option directives', () => {
-          const $ = load(mdForTest().render(bgOptionDirs))
+          const doc = createDocument(mdForTest().render(bgOptionDirs))
           const [styleOne, styleTwo, styleThree] = [
-            toObjStyle($('section#1').attr('style')),
-            toObjStyle($('section#2').attr('style')),
-            toObjStyle($('section#3').attr('style')),
+            toObjStyle(
+              doc.querySelector('section[id="1"]').getAttribute('style'),
+            ),
+            toObjStyle(
+              doc.querySelector('section[id="2"]').getAttribute('style'),
+            ),
+            toObjStyle(
+              doc.querySelector('section[id="3"]').getAttribute('style'),
+            ),
           ]
 
           expect(styleOne['background-position']).toBeUndefined()
@@ -232,9 +246,9 @@ describe('Marpit directives apply plugin', () => {
         `
 
         it('sanitizes injected styles', () => {
-          const $ = load(mdForTest().render(bgInjectionDirs))
-          const section = $('section').first()
-          const style = toObjStyle(section.attr('style'))
+          const doc = createDocument(mdForTest().render(bgInjectionDirs))
+          const section = doc.querySelector('section')
+          const style = toObjStyle(section.getAttribute('style'))
 
           expect(style['background-image']).toBe('none')
           expect(style['background-position']).toBe('left')
@@ -269,13 +283,17 @@ describe('Marpit directives apply plugin', () => {
           Pagination is rendered (2 of 2)
         `
 
-        const $ = load(mdForTest().render(paginateDirs))
-        const sections = $('section')
+        const doc = createDocument(mdForTest().render(paginateDirs))
+        const sections = doc.querySelectorAll('section')
 
-        expect(sections.eq(0).data('marpit-pagination')).toBeUndefined()
-        expect(sections.eq(0).data('marpit-pagination-total')).toBeUndefined()
-        expect(sections.eq(1).data('marpit-pagination')).toBe(2)
-        expect(sections.eq(1).data('marpit-pagination-total')).toBe(2)
+        expect(sections[0].getAttribute('data-marpit-pagination')).toBeNull()
+        expect(
+          sections[0].getAttribute('data-marpit-pagination-total'),
+        ).toBeNull()
+        expect(sections[1].getAttribute('data-marpit-pagination')).toBe('2')
+        expect(sections[1].getAttribute('data-marpit-pagination-total')).toBe(
+          '2',
+        )
       })
     })
 
@@ -318,17 +336,27 @@ describe('Marpit directives apply plugin', () => {
                 - Pagination is rendered (2 of 2)
               `
 
-              const $ = load(mdWithSVG().render(paginateDirs))
-              const sections = $('section')
+              const doc = createDocument(mdWithSVG().render(paginateDirs))
+              const sections = doc.querySelectorAll('section')
 
-              expect(sections.eq(0).data('marpit-pagination')).toBeUndefined()
               expect(
-                sections.eq(0).data('marpit-pagination-total'),
-              ).toBeUndefined()
-              expect(sections.eq(1).data('marpit-pagination')).toBe(1)
-              expect(sections.eq(1).data('marpit-pagination-total')).toBe(2)
-              expect(sections.eq(2).data('marpit-pagination')).toBe(2)
-              expect(sections.eq(2).data('marpit-pagination-total')).toBe(2)
+                sections[0].getAttribute('data-marpit-pagination'),
+              ).toBeNull()
+              expect(
+                sections[0].getAttribute('data-marpit-pagination-total'),
+              ).toBeNull()
+              expect(sections[1].getAttribute('data-marpit-pagination')).toBe(
+                '1',
+              )
+              expect(
+                sections[1].getAttribute('data-marpit-pagination-total'),
+              ).toBe('2')
+              expect(sections[2].getAttribute('data-marpit-pagination')).toBe(
+                '2',
+              )
+              expect(
+                sections[2].getAttribute('data-marpit-pagination-total'),
+              ).toBe('2')
             })
 
             it('applies data-marpit-pagination attribute with a _paginate: skip slide', () => {
@@ -362,19 +390,27 @@ describe('Marpit directives apply plugin', () => {
                 - Pagination is rendered (2 of 2)
               `
 
-              const $ = load(mdWithSVG().render(paginateDirs))
-              const sections = $('section')
+              const doc = createDocument(mdWithSVG().render(paginateDirs))
+              const sections = doc.querySelectorAll('section')
 
-              expect(sections.eq(0).data('marpit-pagination')).toBeUndefined()
               expect(
-                sections.eq(0).data('marpit-pagination-total'),
-              ).toBeUndefined()
-              expect(sections.eq(1).data('marpit-pagination')).toBeUndefined()
+                sections[0].getAttribute('data-marpit-pagination'),
+              ).toBeNull()
               expect(
-                sections.eq(1).data('marpit-pagination-total'),
-              ).toBeUndefined()
-              expect(sections.eq(2).data('marpit-pagination')).toBe(2)
-              expect(sections.eq(2).data('marpit-pagination-total')).toBe(2)
+                sections[0].getAttribute('data-marpit-pagination-total'),
+              ).toBeNull()
+              expect(
+                sections[1].getAttribute('data-marpit-pagination'),
+              ).toBeNull()
+              expect(
+                sections[1].getAttribute('data-marpit-pagination-total'),
+              ).toBeNull()
+              expect(sections[2].getAttribute('data-marpit-pagination')).toBe(
+                '2',
+              )
+              expect(
+                sections[2].getAttribute('data-marpit-pagination-total'),
+              ).toBe('2')
             })
 
             context('when paginate: hold is applied from beginning', () => {
@@ -415,19 +451,33 @@ describe('Marpit directives apply plugin', () => {
               `
 
               it('applies data-marpit-pagination and data-marpit-pagination-total attribute correctly', () => {
-                const $ = load(mdWithSVG().render(paginateDirs))
-                const sections = $('section')
+                const doc = createDocument(mdWithSVG().render(paginateDirs))
+                const sections = doc.querySelectorAll('section')
 
-                expect(sections.eq(0).data('marpit-pagination')).toBe(1)
-                expect(sections.eq(0).data('marpit-pagination-total')).toBe(3)
-                expect(sections.eq(1).data('marpit-pagination')).toBe(1)
-                expect(sections.eq(1).data('marpit-pagination-total')).toBe(3)
-                expect(sections.eq(2).data('marpit-pagination')).toBe(2)
-                expect(sections.eq(2).data('marpit-pagination-total')).toBe(3)
-                expect(sections.eq(3).data('marpit-pagination')).toBeUndefined()
+                expect(sections[0].getAttribute('data-marpit-pagination')).toBe(
+                  '1',
+                )
                 expect(
-                  sections.eq(3).data('marpit-pagination-total'),
-                ).toBeUndefined()
+                  sections[0].getAttribute('data-marpit-pagination-total'),
+                ).toBe('3')
+                expect(sections[1].getAttribute('data-marpit-pagination')).toBe(
+                  '1',
+                )
+                expect(
+                  sections[1].getAttribute('data-marpit-pagination-total'),
+                ).toBe('3')
+                expect(sections[2].getAttribute('data-marpit-pagination')).toBe(
+                  '2',
+                )
+                expect(
+                  sections[2].getAttribute('data-marpit-pagination-total'),
+                ).toBe('3')
+                expect(
+                  sections[3].getAttribute('data-marpit-pagination'),
+                ).toBeNull()
+                expect(
+                  sections[3].getAttribute('data-marpit-pagination-total'),
+                ).toBeNull()
               })
             })
           },

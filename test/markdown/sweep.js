@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { backgroundImage } from '../../src/markdown/background_image'
 import { comment } from '../../src/markdown/comment'
@@ -36,7 +36,7 @@ describe('Marpit sweep plugin', () => {
       .use(image)
       .use(backgroundImage)
 
-    const $ = load(
+    const doc = createDocument(
       markdown.render(dedent`
         ![bg](sweepA)
 
@@ -51,8 +51,8 @@ describe('Marpit sweep plugin', () => {
       `),
     )
 
-    expect($('p')).toHaveLength(2)
-    expect($('br')).toHaveLength(0)
+    expect(doc.querySelectorAll('p')).toHaveLength(2)
+    expect(doc.querySelectorAll('br')).toHaveLength(0)
   })
 
   const htmlOptions = [true, false]
@@ -63,9 +63,9 @@ describe('Marpit sweep plugin', () => {
         // First paragraph remains a whitespace after striped comments.
         const text = '<!-- parsed --> <!-- comment -->\n\ncontent'
         const markdown = md({ html }).use(comment)
-        const $ = load(markdown.render(text))
+        const doc = createDocument(markdown.render(text))
 
-        expect($('p')).toHaveLength(1)
+        expect(doc.querySelectorAll('p')).toHaveLength(1)
       })
     })
   })

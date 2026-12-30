@@ -138,11 +138,9 @@ class Marpit {
 
     this.applyMarkdownItPlugins(
       (() => {
-        // Use CommonMark based instance by default
-        if (!this.options.markdown) return new MarkdownIt('commonmark')
-
         // Detect markdown-it features
         if (
+          this.options.markdown &&
           typeof this.options.markdown === 'object' &&
           typeof this.options.markdown.parse === 'function' &&
           typeof this.options.markdown.renderer === 'object'
@@ -150,7 +148,11 @@ class Marpit {
           return this.options.markdown
 
         // Create instance with passed argument(s)
-        return new MarkdownIt(...wrapArray(this.options.markdown))
+        const md = new MarkdownIt(
+          ...wrapArray(this.options.markdown || 'commonmark'),
+        )
+        md.linkify.set({ fuzzyLink: true })
+        return md
       })(),
     )
   }

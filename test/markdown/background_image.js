@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { backgroundImage } from '../../src/markdown/background_image'
 import { comment } from '../../src/markdown/comment'
@@ -62,11 +62,13 @@ describe('Marpit background image plugin', () => {
   })
 
   it('does not render the image syntax with bg description as <img>', () => {
-    const $ = load(md().render('![bg](bgImage) ![notbg](notBgImage)'))
+    const doc = createDocument(
+      md().render('![bg](bgImage) ![notbg](notBgImage)'),
+    )
 
-    expect($('img')).toHaveLength(1)
-    expect($('img').attr('alt')).toBe('notbg')
-    expect($('img').attr('src')).toBe('notBgImage')
+    expect(doc.querySelectorAll('img')).toHaveLength(1)
+    expect(doc.querySelector('img').getAttribute('alt')).toBe('notbg')
+    expect(doc.querySelector('img').getAttribute('src')).toBe('notBgImage')
   })
 
   context('when empty string is specified', () => {
@@ -124,74 +126,75 @@ describe('Marpit background image plugin', () => {
 
   context('with inline SVG (Advanced background mode)', () => {
     const mdSVG = () => md(true)
-    const $load = (html, opts = {}) =>
-      load(html, {
-        ...opts,
-        lowerCaseAttributeNames: false,
-        lowerCaseTags: false,
-      })
 
     it('renders advanced background to another foreignObject', () => {
-      const $ = $load(mdSVG().render('![bg](image)'), { xmlMode: true })
-      expect($('svg[viewBox="0 0 100 100"] > foreignObject')).toHaveLength(3)
+      const doc = createDocument(mdSVG().render('![bg](image)'))
+      expect(
+        doc.querySelectorAll('svg[viewBox="0 0 100 100"] > foreignObject'),
+      ).toHaveLength(3)
 
-      const bg = $('svg > foreignObject:first-child')
-      const bgSection = bg.find(
-        '> section[data-marpit-advanced-background="background"]',
+      const background =
+        'svg > foreignObject:first-child > section[data-marpit-advanced-background="background"]'
+      expect(doc.querySelectorAll(background)).toHaveLength(1)
+      const figures = doc.querySelectorAll(
+        `${background} > div[data-marpit-advanced-background-container] > figure`,
       )
-      expect(bgSection).toHaveLength(1)
-
-      const figure = bgSection.find(
-        '> div[data-marpit-advanced-background-container] > figure',
+      expect(figures).toHaveLength(1)
+      expect(figures[0].getAttribute('style')).toBe(
+        'background-image:url("image");',
       )
-      expect(figure).toHaveLength(1)
-      expect(figure.attr('style')).toBe('background-image:url("image");')
     })
 
     it('escapes doublequote to disallow XSS', () => {
-      const $ = $load(mdSVG().render('![bg](img"\\);color:#f00;--xss:url\\(")'))
+      const doc = createDocument(
+        mdSVG().render('![bg](img"\\);color:#f00;--xss:url\\(")'),
+      )
 
-      expect($('figure').attr('style')).not.toBe(
+      expect(doc.querySelector('figure').getAttribute('style')).not.toBe(
         'background-image:("img");color:#f00;--xss:url("");',
       )
     })
 
     it('assigns data attribute to section element of the slide content', () => {
-      const $ = $load(mdSVG().render('![bg](image)\n\n# test'), {
-        xmlMode: true,
-      })
-      const slideSection = $(
+      const doc = createDocument(mdSVG().render('![bg](image)\n\n# test'))
+      const slideSection = doc.querySelector(
         'svg > foreignObject > section[data-marpit-advanced-background="content"]',
       )
 
-      expect(slideSection.find('h1')).toHaveLength(1)
-      expect(slideSection.attr('data-marpit-advanced-background')).toBe(
+      expect(slideSection.querySelectorAll('h1')).toHaveLength(1)
+      expect(slideSection.getAttribute('data-marpit-advanced-background')).toBe(
         'content',
       )
     })
 
     it("inherits slide section's style assigned by directive", () => {
-      const $ = $load(
+      const doc = createDocument(
         mdSVG().render('<!-- backgroundImage: url(A) -->\n\n![bg](B)'),
       )
-      const bgSection = $(
+      const bgSection = doc.querySelector(
         'section[data-marpit-advanced-background="background"]',
       )
 
-      expect(bgSection.attr('style')).toContain('background-image:url(A);')
+      expect(bgSection.getAttribute('style')).toContain(
+        'background-image:url(A);',
+      )
     })
 
     it('renders multiple images', () => {
-      const $ = $load(mdSVG().render('![bg](A) ![bg](B)'))
-      const figures = $('figure')
+      const doc = createDocument(mdSVG().render('![bg](A) ![bg](B)'))
+      const figures = doc.querySelectorAll('figure')
 
       expect(figures).toHaveLength(2)
-      expect(figures.eq(0).attr('style')).toBe('background-image:url("A");')
-      expect(figures.eq(1).attr('style')).toBe('background-image:url("B");')
+      expect(figures[0].getAttribute('style')).toBe(
+        'background-image:url("A");',
+      )
+      expect(figures[1].getAttribute('style')).toBe(
+        'background-image:url("B");',
+      )
     })
 
     it('renders alternative text as <figcaption>, without Marpit specific keywords', () => {
-      const $ = $load(
+      const doc = createDocument(
         mdSVG().render(dedent`
           ![bg fit  The background image](A)
           ![This is bg 20% w:40% xxxxx](B)
@@ -199,33 +202,43 @@ describe('Marpit background image plugin', () => {
           ![bg <b>should <br /> escape</b>](D)
         `),
       )
-      const figures = $('figure')
+      const figures = doc.querySelectorAll('figure')
 
-      expect(figures.eq(0).is(':has(figcaption)')).toBe(true)
-      expect(figures.eq(0).find('figcaption').text()).toBe(
+      expect(figures[0].querySelectorAll('figcaption')).toHaveLength(1)
+      expect(figures[0].querySelector('figcaption').textContent).toBe(
         'The background image',
       )
-      expect(figures.eq(1).is(':has(figcaption)')).toBe(true)
-      expect(figures.eq(1).find('figcaption').text()).toBe('This is xxxxx')
+      expect(figures[1].querySelectorAll('figcaption')).toHaveLength(1)
+      expect(figures[1].querySelector('figcaption').textContent).toBe(
+        'This is xxxxx',
+      )
 
       // Ignore whitespaces
-      expect(figures.eq(2).is(':has(figcaption)')).toBe(false)
+      expect(figures[2].querySelectorAll('figcaption')).toHaveLength(0)
 
       // XSS
-      expect(figures.eq(3).is(':has(figcaption)')).toBe(true)
-      expect(figures.eq(3).is(':has(b)')).toBe(false)
-      expect(figures.eq(3).is(':has(br)')).toBe(false)
+      expect(figures[3].querySelectorAll('figcaption')).toHaveLength(1)
+      expect(figures[3].querySelectorAll('b')).toHaveLength(0)
+      expect(figures[3].querySelectorAll('br')).toHaveLength(0)
     })
 
     it('assigns background-size style with resizing keyword / scale', () => {
       const markdown =
         '![bg fit](A) ![bg 50%](B) ![bg w:40px](C) ![bg 10% h:20%](D)'
 
-      const $ = $load(mdSVG().render(markdown))
-      const styleA = $('figure:nth-of-type(1)').attr('style')
-      const styleB = $('figure:nth-of-type(2)').attr('style')
-      const styleC = $('figure:nth-of-type(3)').attr('style')
-      const styleD = $('figure:nth-of-type(4)').attr('style')
+      const doc = createDocument(mdSVG().render(markdown))
+      const styleA = doc
+        .querySelector('figure:nth-of-type(1)')
+        .getAttribute('style')
+      const styleB = doc
+        .querySelector('figure:nth-of-type(2)')
+        .getAttribute('style')
+      const styleC = doc
+        .querySelector('figure:nth-of-type(3)')
+        .getAttribute('style')
+      const styleD = doc
+        .querySelector('figure:nth-of-type(4)')
+        .getAttribute('style')
 
       expect(styleA).toContain('background-image:url("A");')
       expect(styleA).toContain('background-size:contain;')
@@ -239,43 +252,42 @@ describe('Marpit background image plugin', () => {
 
     splitBackgroundKeywords.forEach((keyword) => {
       context(`with the ${keyword} keyword for split background`, () => {
-        const $ = (attr) =>
-          $load(
+        const renderSplit = (attr) =>
+          createDocument(
             mdSVG().render(
               `![bg ${[keyword, attr].filter((v) => v).join(':')}](image)`,
             ),
-            { xmlMode: true },
           )
 
-        const section = $()(
+        const section = renderSplit().querySelector(
           'svg > foreignObject > section[data-marpit-advanced-background="content"]',
         )
-        const foreignObject = section.parent()
+        const foreignObject = section.parentElement
 
         it('assigns the width attribute of foreignObject for content as 50%', () =>
-          expect(foreignObject.attr('width')).toBe('50%'))
+          expect(foreignObject.getAttribute('width')).toBe('50%'))
 
         it('assigns CSS variable to style attribute for split background', () =>
-          expect(section.attr('style')).toContain(
+          expect(section.getAttribute('style')).toContain(
             '--marpit-advanced-background-split:50%',
           ))
 
         it('assigns data attribute of the keyword for split background', () =>
-          expect(section.attr('data-marpit-advanced-background-split')).toBe(
-            keyword,
-          ))
+          expect(
+            section.getAttribute('data-marpit-advanced-background-split'),
+          ).toBe(keyword))
 
         context('when passed split size for background', () => {
-          const ssSection = $('33%')(
+          const ssSection = renderSplit('33%').querySelector(
             'svg > foreignObject > section[data-marpit-advanced-background="content"]',
           )
-          const ssforeignObject = ssSection.parent()
+          const ssforeignObject = ssSection.parentElement
 
           it('assigns the width attribute of foreignObject for content as remaining size', () =>
-            expect(ssforeignObject.attr('width')).toBe('67%'))
+            expect(ssforeignObject.getAttribute('width')).toBe('67%'))
 
           it('assigns CSS variable to style attribute for split background, with specified size', () =>
-            expect(ssSection.attr('style')).toContain(
+            expect(ssSection.getAttribute('style')).toContain(
               '--marpit-advanced-background-split:33%',
             ))
         })
@@ -283,62 +295,70 @@ describe('Marpit background image plugin', () => {
     })
 
     it('assigns x attribute of foreignObject for content as 50% with left keyword', () => {
-      const $ = $load(mdSVG().render(`![bg left](image)`), { xmlMode: true })
-      const section = $(
+      const doc = createDocument(mdSVG().render(`![bg left](image)`))
+      const section = doc.querySelector(
         'svg > foreignObject > section[data-marpit-advanced-background="content"]',
       )
-      const foreignObject = section.parent()
+      const foreignObject = section.parentElement
 
-      expect(foreignObject.attr('x')).toBe('50%')
+      expect(foreignObject.getAttribute('x')).toBe('50%')
     })
 
     context(
       'when multiple keyword for split background defined in a same slide',
       () => {
-        const $ = $load(mdSVG().render(`![bg right](a) ![bg left](b)`), {
-          xmlMode: true,
-        })
+        const doc = createDocument(
+          mdSVG().render(`![bg right](a) ![bg left](b)`),
+        )
 
         it('uses the last defined keyword', () => {
-          const section = $(
+          const section = doc.querySelector(
             'svg > foreignObject > section[data-marpit-advanced-background="content"]',
           )
-          expect(section.attr('data-marpit-advanced-background-split')).toBe(
-            'left',
-          )
+          expect(
+            section.getAttribute('data-marpit-advanced-background-split'),
+          ).toBe('left')
         })
       },
     )
 
     describe('Direction keyword', () => {
       it('assigns data attribute of the keyword for direction as horizontal by default', () => {
-        const $ = $load(mdSVG().render('![bg](img1) ![bg](img2)'))
-        const container = $('div[data-marpit-advanced-background-container]')
+        const doc = createDocument(mdSVG().render('![bg](img1) ![bg](img2)'))
+        const container = doc.querySelector(
+          'div[data-marpit-advanced-background-container]',
+        )
 
         expect(
-          container.attr('data-marpit-advanced-background-direction'),
+          container.getAttribute('data-marpit-advanced-background-direction'),
         ).toBe('horizontal')
       })
 
       context('with vertical keyword', () => {
         it('assigns data attribute of the keyword for direction as vertical', () => {
-          const $ = $load(mdSVG().render('![bg vertical](img1) ![bg](img2)'))
-          const container = $('div[data-marpit-advanced-background-container]')
+          const doc = createDocument(
+            mdSVG().render('![bg vertical](img1) ![bg](img2)'),
+          )
+          const container = doc.querySelector(
+            'div[data-marpit-advanced-background-container]',
+          )
 
           expect(
-            container.attr('data-marpit-advanced-background-direction'),
+            container.getAttribute('data-marpit-advanced-background-direction'),
           ).toBe('vertical')
         })
       })
 
       it('uses the last defined direction when defined multiple directions', () => {
-        const $ = $load(
+        const doc = createDocument(
           mdSVG().render('![bg vertical](img1) ![bg horizontal](img2)'),
         )
-        const container = $('div[data-marpit-advanced-background-container]')
+        const container = doc.querySelector(
+          'div[data-marpit-advanced-background-container]',
+        )
 
         expect(
-          container.attr('data-marpit-advanced-background-direction'),
+          container.getAttribute('data-marpit-advanced-background-direction'),
         ).toBe('horizontal')
       })
     })
@@ -379,9 +399,13 @@ describe('Marpit background image plugin', () => {
         }
 
         Object.keys(filters).forEach((filter) => {
-          const $ = $load(mdSVG().render(`![${filter}](a)\n![bg ${filter}](b)`))
-          const inlineImageStyle = $('img').attr('style')
-          const bgImageStyle = $('img').attr('style')
+          const doc = createDocument(
+            mdSVG().render(`![${filter}](a)\n![bg ${filter}](b)`),
+          )
+          const inlineImageStyle = doc
+            .querySelector('img')
+            .getAttribute('style')
+          const bgImageStyle = doc.querySelector('figure').getAttribute('style')
 
           expect(inlineImageStyle).toContain(filters[filter])
           expect(bgImageStyle).toContain(filters[filter])
@@ -413,8 +437,8 @@ describe('Marpit background image plugin', () => {
         )
 
         Object.keys(injections).forEach((filter) => {
-          const $ = $load(mdSVG().render(`![${filter}](a)`))
-          const style = $('img').attr('style')
+          const doc = createDocument(mdSVG().render(`![${filter}](a)`))
+          const style = doc.querySelector('img').getAttribute('style')
 
           expect(style).toBe(injections[filter])
         })
@@ -422,55 +446,59 @@ describe('Marpit background image plugin', () => {
     })
 
     context('with paginate and class directive', () => {
-      const $ = $load(
+      const doc = createDocument(
         mdSVG().render(
           '---\npaginate: true\nclass: pseudo layer\n---\n\n![bg](test)',
         ),
-        { xmlMode: true },
       )
 
       it('assigns pagination attributes to pseudo layer', () => {
-        const foreignObjects = $('svg > foreignObject')
+        const foreignObjects = doc.querySelectorAll('svg > foreignObject')
         expect(foreignObjects).toHaveLength(3)
 
-        const pseudoFO = foreignObjects.eq(2)
-        expect(pseudoFO.is('[data-marpit-advanced-background="pseudo"]')).toBe(
+        const pseudoFO = foreignObjects[2]
+        expect(
+          pseudoFO.matches('[data-marpit-advanced-background="pseudo"]'),
+        ).toBe(true)
+
+        const pseudoLayer = pseudoFO.firstElementChild
+        expect(pseudoLayer.matches('section.pseudo.layer')).toBe(true)
+        expect(pseudoLayer.matches('[data-marpit-pagination="1"]')).toBe(true)
+        expect(pseudoLayer.matches('[data-marpit-pagination-total="1"]')).toBe(
           true,
         )
-
-        const pseudoLayer = pseudoFO.find('> section.pseudo.layer')
-        expect(pseudoLayer.is('[data-marpit-pagination="1"]')).toBe(true)
-        expect(pseudoLayer.is('[data-marpit-pagination-total="1"]')).toBe(true)
       })
     })
 
     context('with scoped style', () => {
-      const $ = $load(
+      const doc = createDocument(
         mdSVG().render(
           "![bg](test)\n\n<style scoped>section::before { content: 'test'; }</style>",
         ),
-        { xmlMode: true },
       )
 
       it('assigns scoped attribute to the section element in pseudo layer', () => {
-        const foreignObjects = $('svg > foreignObject')
-        const pseudoFO = foreignObjects.eq(2)
-        const pseudoSection = pseudoFO.find('> section')
+        const foreignObjects = doc.querySelectorAll('svg > foreignObject')
+        const pseudoFO = foreignObjects[2]
+        const pseudoSection = pseudoFO.firstElementChild
+        expect(pseudoSection.localName).toBe('section')
 
-        expect(Object.keys(pseudoSection.attr())).toContainEqual(
+        expect(pseudoSection.getAttributeNames()).toContainEqual(
           expect.stringMatching(/^data-marpit-scope-/),
         )
       })
     })
 
     context('with color directive', () => {
-      const $ = $load(mdSVG().render('<!-- color: white -->\n\n![bg](test)'), {
-        xmlMode: true,
-      })
+      const doc = createDocument(
+        mdSVG().render('<!-- color: white -->\n\n![bg](test)'),
+      )
 
       it('assigns color style to pseudo layer', () => {
-        const pseudoSection = $('svg > foreignObject > section').eq(2)
-        expect(pseudoSection.attr('style')).toContain('color:white;')
+        const pseudoSection = doc.querySelectorAll(
+          'svg > foreignObject > section',
+        )[2]
+        expect(pseudoSection.getAttribute('style')).toContain('color:white;')
       })
     })
   })

@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { Element } from '../../src/index'
 import { container } from '../../src/markdown/container'
@@ -13,11 +13,11 @@ describe('Marpit container plugin', () => {
 
   context('with empty', () => {
     it('has no effect on rendered HTML', () => {
-      const $undefined = load(md().render('test'))
-      expect($undefined('body > p').text()).toBe('test')
+      const undefinedDoc = createDocument(md().render('test'))
+      expect(undefinedDoc.querySelector('body > p').textContent).toBe('test')
 
-      const $emptyArray = load(md([]).render('test'))
-      expect($emptyArray('body > p').text()).toBe('test')
+      const emptyArrayDoc = createDocument(md([]).render('test'))
+      expect(emptyArrayDoc.querySelector('body > p').textContent).toBe('test')
     })
   })
 
@@ -26,16 +26,20 @@ describe('Marpit container plugin', () => {
     const obj = { tag: 'span', id: 'wrapper' }
 
     it('wraps rendered HTML by specified element', () => {
-      const $element = load(md([elm]).render('test'))
-      expect($element('body > div.wrapper > p').text()).toBe('test')
+      const elementDoc = createDocument(md([elm]).render('test'))
+      expect(
+        elementDoc.querySelector('body > div.wrapper > p').textContent,
+      ).toBe('test')
 
-      const $object = load(md([obj]).render('test'))
-      expect($object('body > span#wrapper > p').text()).toBe('test')
+      const objectDoc = createDocument(md([obj]).render('test'))
+      expect(
+        objectDoc.querySelector('body > span#wrapper > p').textContent,
+      ).toBe('test')
     })
 
     it('ignores in #renderInline', () => {
-      const $ = load(md([elm]).renderInline(''))
-      expect($('div.wrapper')).toHaveLength(0)
+      const doc = createDocument(md([elm]).renderInline(''))
+      expect(doc.querySelectorAll('div.wrapper')).toHaveLength(0)
     })
   })
 
@@ -45,8 +49,10 @@ describe('Marpit container plugin', () => {
     const markdown = md([div, span])
 
     it('wraps rendered HTML by each elements', () => {
-      const $ = load(markdown.render('test'))
-      expect($('body > div#one > span#two > p').text()).toBe('test')
+      const doc = createDocument(markdown.render('test'))
+      expect(
+        doc.querySelector('body > div#one > span#two > p').textContent,
+      ).toBe('test')
     })
   })
 })

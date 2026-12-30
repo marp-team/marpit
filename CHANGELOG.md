@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Upgrade Node.js and dependent packages ([#482](https://github.com/marp-team/marpit/pull/482))
+- Upgrade markdown-it to v15 ([#482](https://github.com/marp-team/marpit/pull/482))
+
 ## v3.2.3 - 2026-09-04
 
 ### Changed

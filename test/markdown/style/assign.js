@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { comment } from '../../../src/markdown/comment'
 import applyDirectives from '../../../src/markdown/directives/apply'
@@ -41,7 +41,7 @@ describe('Marpit style assign plugin', () => {
     context('with scoped attribute', () => {
       it('assigns parsed styles to Marpit lastStyles property with scoped', () => {
         const marpit = marpitStub()
-        const $ = load(
+        const doc = createDocument(
           md(marpit).render('<style scoped>b { color: red; }</style>'),
         )
 
@@ -50,7 +50,9 @@ describe('Marpit style assign plugin', () => {
 
         const scopeMatcher = style.match(/^section\[(data-marpit-scope-.{8})\]/)
         expect(scopeMatcher).toBeTruthy()
-        expect($('section#1').is(`[${scopeMatcher[1]}]`)).toBe(true)
+        expect(
+          doc.querySelector('section[id="1"]').matches(`[${scopeMatcher[1]}]`),
+        ).toBe(true)
       })
 
       context('when style has selectors for section elements', () => {
