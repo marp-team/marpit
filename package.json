@@ -106,7 +106,7 @@
     "babel-preset-current-node-syntax": {
       "@babel/core": "^7.0.0 || ^8.0.0"
     },
-    "glob@<15": "^15.0.10",
+    "glob": "^15.0.10",
     "test-exclude": {
       "minimatch": "^11.0.25"
     }
