@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { backgroundImage } from '../../src/markdown/background_image'
 import { comment } from '../../src/markdown/comment'
@@ -50,8 +50,10 @@ describe('Marpit image plugin', () => {
 
   describe('Style for inline image', () => {
     const style = (opts) => {
-      const $ = load(md().render(`![${opts}](https://example.com/example.jpg)`))
-      return $('img').attr('style')
+      const doc = createDocument(
+        md().render(`![${opts}](https://example.com/example.jpg)`),
+      )
+      return doc.querySelector('img').getAttribute('style')
     }
 
     it('renders image width style', () => {
@@ -103,9 +105,11 @@ describe('Marpit image plugin', () => {
       const output = md().render(
         `![w:100px \t This is  example\timage \t h:200px](https://example.com/test.jpg)`,
       )
-      const $ = load(output)
+      const doc = createDocument(output)
 
-      expect($('img').attr('alt')).toBe('This is  example\timage')
+      expect(doc.querySelector('img').getAttribute('alt')).toBe(
+        'This is  example\timage',
+      )
     })
   })
 })

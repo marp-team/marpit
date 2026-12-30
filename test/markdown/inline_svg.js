@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { Theme, ThemeSet } from '../../src/index'
 import { inlineSVG } from '../../src/markdown/inline_svg'
@@ -30,34 +30,34 @@ describe('Marpit inline SVG plugin', () => {
   const render = (markdownIt, text, inline = false) => {
     const method = inline ? markdownIt.renderInline : markdownIt.render
 
-    return load(method.call(markdownIt, text), {
-      lowerCaseAttributeNames: false,
-      lowerCaseTags: false,
-      xmlMode: true,
-    })
+    return createDocument(method.call(markdownIt, text))
   }
 
   it('wraps each section elements with inline SVG', () => {
-    const $ = render(md(), '# test\n\n---\n\n# test')
+    const html = md().render('# test\n\n---\n\n# test')
+    // HTML parsers normalize SVG names, so check their original case here.
+    expect(html).toContain(' viewBox=')
+    expect(html).toContain('<foreignObject ')
+    const doc = createDocument(html)
 
     expect(
-      $(
+      doc.querySelectorAll(
         'svg[viewBox][data-marpit-svg] > foreignObject[width][height] > section',
       ),
     ).toHaveLength(2)
   })
 
   it('ignores in #renderInline', () => {
-    const $ = render(md(), '# test\n\n---\n\n# test', true)
-    expect($('svg')).toHaveLength(0)
+    const doc = render(md(), '# test\n\n---\n\n# test', true)
+    expect(doc.querySelectorAll('svg')).toHaveLength(0)
   })
 
   it('ignores when Marpit inlineSVG option is false', () => {
     const marpitStubInstance = marpitStub({
       inlineSVGOptions: { enabled: false },
     })
-    const $ = render(md(marpitStubInstance), '# test\n\n---\n\n# test')
-    expect($('svg')).toHaveLength(0)
+    const doc = render(md(marpitStubInstance), '# test\n\n---\n\n# test')
+    expect(doc.querySelectorAll('svg')).toHaveLength(0)
   })
 
   context('with specified theme directive', () => {
@@ -77,14 +77,14 @@ describe('Marpit inline SVG plugin', () => {
     ].join(' > ')
 
     it('assigns defined slide size as attributes', () => {
-      const $ = render(md(marpitInstance()), '# test\n\n---\n\n# test')
-      expect($(expectedSelector)).toHaveLength(2)
+      const doc = render(md(marpitInstance()), '# test\n\n---\n\n# test')
+      expect(doc.querySelectorAll(expectedSelector)).toHaveLength(2)
     })
 
     context('when specified theme is not found', () => {
       it('does not assign defined slide size', () => {
-        const $ = render(md(marpitInstance('foo')), '# test\n\n---\n\n# test')
-        expect($(expectedSelector)).toHaveLength(0)
+        const doc = render(md(marpitInstance('foo')), '# test\n\n---\n\n# test')
+        expect(doc.querySelectorAll(expectedSelector)).toHaveLength(0)
       })
 
       context('with specified default theme', () => {
@@ -108,8 +108,11 @@ describe('Marpit inline SVG plugin', () => {
         })
 
         it('assigns defined slide size in default theme', () => {
-          const $ = render(md(marpitInstance('foo')), '# test\n\n---\n\n# test')
-          expect($(defaultThemeSelector)).toHaveLength(2)
+          const doc = render(
+            md(marpitInstance('foo')),
+            '# test\n\n---\n\n# test',
+          )
+          expect(doc.querySelectorAll(defaultThemeSelector)).toHaveLength(2)
         })
       })
     })

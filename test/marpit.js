@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import postcss from 'postcss'
 import postcssNormalizeString from 'postcss-normalize-string'
@@ -224,8 +224,12 @@ describe('Marpit', () => {
           })
 
           expect(html).toHaveLength(2)
-          expect(load(html[0])('section#1 > h1')).toHaveLength(1)
-          expect(load(html[1])('section#2 > h2')).toHaveLength(1)
+          expect(
+            createDocument(html[0]).querySelectorAll('section[id="1"] > h1'),
+          ).toHaveLength(1)
+          expect(
+            createDocument(html[1]).querySelectorAll('section[id="2"] > h2'),
+          ).toHaveLength(1)
         })
       })
     })
@@ -265,9 +269,9 @@ describe('Marpit', () => {
 
       it('has not svg when inlineSVG is false', () => {
         const rendered = instance(false).render('# Hi')
-        const $ = load(rendered.html, { lowerCaseTags: false })
+        const doc = createDocument(rendered.html)
 
-        expect($('svg')).toHaveLength(0)
+        expect(doc.querySelectorAll('svg')).toHaveLength(0)
       })
 
       it('has not svg when inlineSVG option has enabled field as false', () => {
@@ -277,15 +281,14 @@ describe('Marpit', () => {
 
       it('wraps section with svg when inlineSVG is true', () => {
         const rendered = instance(true).render('# Hi')
-        const $ = load(rendered.html, {
-          lowerCaseTags: false,
-          xmlMode: true,
-        })
+        const doc = createDocument(rendered.html)
 
         return postcssInstance
           .process(rendered.css, { from: undefined })
           .then((ret) => {
-            expect($('svg > foreignObject > section > h1')).toHaveLength(1)
+            expect(
+              doc.querySelectorAll('svg > foreignObject > section > h1'),
+            ).toHaveLength(1)
             expect(countDecl(ret.root, '--theme-defined')).toBe(1)
           })
       })
@@ -307,11 +310,8 @@ describe('Marpit', () => {
             const { html } = instance(opt).render('# Hi', { htmlAsArray: true })
             expect(html).toHaveLength(1)
 
-            const $ = load(html[0], {
-              lowerCaseTags: false,
-              xmlMode: true,
-            })
-            expect($('svg > foreignObject')).toHaveLength(1)
+            const doc = createDocument(html[0])
+            expect(doc.querySelectorAll('svg > foreignObject')).toHaveLength(1)
           }
         })
       })
@@ -334,10 +334,12 @@ describe('Marpit', () => {
 
     describe('Background image', () => {
       it('has background-image style on section tag', () => {
-        const $ = load(new Marpit().render('![bg](test)').html)
+        const doc = createDocument(new Marpit().render('![bg](test)').html)
 
         return postcssInstance
-          .process($('section').attr('style'), { from: undefined })
+          .process(doc.querySelector('section').getAttribute('style'), {
+            from: undefined,
+          })
           .then((ret) =>
             ret.root.walkDecls('background-image', (decl) => {
               expect(decl.value).toBe('url("test")')
@@ -347,30 +349,33 @@ describe('Marpit', () => {
 
       describe('Advanced background image powered by inline SVG mode', () => {
         it('has figure element with background-image in the isolated layer', async () => {
-          const $ = load(
+          const doc = createDocument(
             new Marpit({ inlineSVG: true }).render(
               '![bg  Advanced background](test)',
             ).html,
           )
 
-          const figure = $('figure')
-          const ret = await postcssInstance.process(figure.attr('style'), {
-            from: undefined,
-          })
+          const figure = doc.querySelector('figure')
+          const ret = await postcssInstance.process(
+            figure.getAttribute('style'),
+            { from: undefined },
+          )
 
           ret.root.walkDecls('background-image', (decl) => {
             expect(decl.value).toBe('url("test")')
           })
 
-          expect(figure.find('figcaption').html()).toBe('Advanced background')
+          expect(figure.querySelector('figcaption').innerHTML).toBe(
+            'Advanced background',
+          )
         })
       })
     })
 
     describe('CSS Filters', () => {
       it('applies filter style', () => {
-        const $ = load(new Marpit().render('![blur](test)').html)
-        const style = $('img').attr('style') || ''
+        const doc = createDocument(new Marpit().render('![blur](test)').html)
+        const style = doc.querySelector('img').getAttribute('style') || ''
 
         expect(style).toContain('filter:blur')
       })
@@ -389,9 +394,9 @@ describe('Marpit', () => {
 
       it('appends style to the last of css with processing', () => {
         const rendered = instance().render(markdown)
-        const $ = load(rendered.html)
+        const doc = createDocument(rendered.html)
 
-        expect($('style')).toHaveLength(0)
+        expect(doc.querySelectorAll('style')).toHaveLength(0)
         expect(rendered.css.trim().endsWith('{ --style: appended; }')).toBe(
           true,
         )
@@ -403,12 +408,12 @@ describe('Marpit', () => {
 
         it('allows scoping inline style through <style scoped>', () => {
           const { html, css } = instance().render(scopedMarkdown)
-          const $ = load(html)
+          const doc = createDocument(html)
 
           expect(css).toContain('[data-marpit-scope-')
-          expect(Object.keys($('section').attr())).toContainEqual(
-            expect.stringMatching(/^data-marpit-scope-/),
-          )
+          expect(
+            doc.querySelector('section').getAttributeNames(),
+          ).toContainEqual(expect.stringMatching(/^data-marpit-scope-/))
         })
       })
     })
@@ -427,9 +432,13 @@ describe('Marpit', () => {
 
       it('allows loose YAML parsing for built-in directives when looseYAML is true', () => {
         const rendered = instance(true).render(markdown)
-        const $ = load(rendered.html)
-        const firstStyle = $('section:nth-of-type(1)').attr('style')
-        const secondStyle = $('section:nth-of-type(2)').attr('style')
+        const doc = createDocument(rendered.html)
+        const firstStyle = doc
+          .querySelector('section:nth-of-type(1)')
+          .getAttribute('style')
+        const secondStyle = doc
+          .querySelector('section:nth-of-type(2)')
+          .getAttribute('style')
 
         expect(firstStyle).toContain("background-image:url('/image.jpg')")
         expect(firstStyle).toContain('color:#123;')
@@ -441,8 +450,10 @@ describe('Marpit', () => {
 
       it('disallows loose YAML parsing for built-in directives when looseYAML is false', () => {
         const rendered = instance(false).render(markdown)
-        const $ = load(rendered.html)
-        const style = $('section:nth-of-type(1)').attr('style')
+        const doc = createDocument(rendered.html)
+        const style = doc
+          .querySelector('section:nth-of-type(1)')
+          .getAttribute('style')
 
         expect(style).toContain("background-image:url('/image.jpg')")
         expect(style).not.toContain('color:#123;')

@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import styleParse from '../../../src/markdown/style/parse'
 
@@ -53,8 +53,8 @@ describe('Marpit style parse plugin', () => {
       })
 
       it('strips style element in rendering', () => {
-        const $ = load(markdown.render(text))
-        expect($('style')).toHaveLength(0)
+        const doc = createDocument(markdown.render(text))
+        expect(doc.querySelectorAll('style')).toHaveLength(0)
       })
 
       describe('The scoped attribute', () => {
@@ -80,10 +80,10 @@ describe('Marpit style parse plugin', () => {
             expect(pickStyles(tokens)).toHaveLength(0)
 
             const rendered = markdown.renderer.render(tokens, markdown.options)
-            const $ = load(rendered)
-            const code = $('code').text()
+            const doc = createDocument(rendered)
+            const code = doc.querySelector('code').textContent
 
-            expect($('style')).toHaveLength(0)
+            expect(doc.querySelectorAll('style')).toHaveLength(0)
             expect(code.trim()).toBe('<style>b { color: red; }</style>')
           })
         })

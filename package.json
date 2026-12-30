@@ -65,12 +65,12 @@
     "@babel/preset-env": "^8.1.5",
     "@eslint/js": "^10.0.1",
     "autoprefixer": "^10.7.1",
-    "cheerio": "^1.2.0",
     "chokidar": "^6.0.1",
     "clean-jsdoc-theme": "^5.5.1",
     "cssnano": "^10.2.0",
     "dedent": "^1.7.2",
     "docsify-themeable": "^0.9.0",
+    "domino": "^2.1.9",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-import-x": "^4.20.4",
@@ -105,6 +105,10 @@
   "overrides": {
     "babel-preset-current-node-syntax": {
       "@babel/core": "^7.0.0 || ^8.0.0"
+    },
+    "glob@<15": "^15.0.10",
+    "test-exclude": {
+      "minimatch": "^11.0.25"
     }
   },
   "publishConfig": {

@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { Element } from '../../src/index'
 import { slide } from '../../src/markdown/slide'
@@ -14,11 +14,15 @@ describe('Marpit slide container plugin', () => {
 
   context('with empty', () => {
     it('has no effect on rendered HTML', () => {
-      const $undefined = load(md().render('test'))
-      expect($undefined('body > section > p').text()).toBe('test')
+      const undefinedDoc = createDocument(md().render('test'))
+      expect(undefinedDoc.querySelector('body > section > p').textContent).toBe(
+        'test',
+      )
 
-      const $emptyArray = load(md([]).render('test'))
-      expect($emptyArray('body > section > p').text()).toBe('test')
+      const emptyArrayDoc = createDocument(md([]).render('test'))
+      expect(
+        emptyArrayDoc.querySelector('body > section > p').textContent,
+      ).toBe('test')
     })
   })
 
@@ -26,16 +30,20 @@ describe('Marpit slide container plugin', () => {
     const elm = new Element('div', { class: 'wrapper' })
 
     it('wraps each sections by specified element', () => {
-      const $ = load(md([elm]).render('test'))
-      expect($('body > div.wrapper > section > p').text()).toBe('test')
+      const doc = createDocument(md([elm]).render('test'))
+      expect(
+        doc.querySelector('body > div.wrapper > section > p').textContent,
+      ).toBe('test')
 
-      const $multi = load(md([elm]).render('foo\n\n---\n\nbar'))
-      expect($multi('body > div.wrapper > section > p')).toHaveLength(2)
+      const multiDoc = createDocument(md([elm]).render('foo\n\n---\n\nbar'))
+      expect(
+        multiDoc.querySelectorAll('body > div.wrapper > section > p'),
+      ).toHaveLength(2)
     })
 
     it('ignores in #renderInline', () => {
-      const $ = load(md([elm]).renderInline(''))
-      expect($('div.wrapper')).toHaveLength(0)
+      const doc = createDocument(md([elm]).renderInline(''))
+      expect(doc.querySelectorAll('div.wrapper')).toHaveLength(0)
     })
   })
 
@@ -45,8 +53,10 @@ describe('Marpit slide container plugin', () => {
     const markdown = md([div, span])
 
     it('wraps each sections HTML by each elements', () => {
-      const $ = load(markdown.render('foo\n\n---\n\nbar'))
-      expect($('body > div#one > span#two > section > p')).toHaveLength(2)
+      const doc = createDocument(markdown.render('foo\n\n---\n\nbar'))
+      expect(
+        doc.querySelectorAll('body > div#one > span#two > section > p'),
+      ).toHaveLength(2)
     })
   })
 })

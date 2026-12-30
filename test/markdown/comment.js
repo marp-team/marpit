@@ -1,5 +1,5 @@
-import { load } from 'cheerio'
 import dedent from 'dedent'
+import { createDocument, impl } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { comment } from '../../src/markdown/comment'
 
@@ -30,12 +30,8 @@ describe('Marpit comment plugin', () => {
   htmls.forEach((html) => {
     context(`with html option as ${html}`, () => {
       const markdown = md({ html })
-      const extractComments = ($cheerio) =>
-        $cheerio('*')
-          .contents()
-          .filter(function filterComment() {
-            return this.nodeType === 8
-          })
+      const firstComment = (doc) =>
+        doc.createTreeWalker(doc, impl.NodeFilter.SHOW_COMMENT).nextNode()
 
       it('extracts comment and stores to token meta', () => {
         const parsed = markdown.parse(text)
@@ -56,17 +52,15 @@ describe('Marpit comment plugin', () => {
       })
 
       it('strips comment in rendering', () => {
-        const $ = load(markdown.render(text))
-        const comments = extractComments($)
-
-        expect(comments).toHaveLength(0)
-        expect($('h1')).toHaveLength(1)
-        expect($('h1').text()).toBe('foo')
-        expect($('h2')).toHaveLength(1)
-        expect($('h2').text()).toBe('bar')
-        expect($('h2 + p').text()).toBe('commentTest')
-        expect($('h3')).toHaveLength(1)
-        expect($('h3').text()).toBe('')
+        const doc = createDocument(markdown.render(text))
+        expect(firstComment(doc)).toBeNull()
+        expect(doc.querySelectorAll('h1')).toHaveLength(1)
+        expect(doc.querySelector('h1').textContent).toBe('foo')
+        expect(doc.querySelectorAll('h2')).toHaveLength(1)
+        expect(doc.querySelector('h2').textContent).toBe('bar')
+        expect(doc.querySelector('h2 + p').textContent).toBe('commentTest')
+        expect(doc.querySelectorAll('h3')).toHaveLength(1)
+        expect(doc.querySelector('h3').textContent).toBe('')
       })
 
       const ignoreCases = {
@@ -78,12 +72,13 @@ describe('Marpit comment plugin', () => {
       Object.keys(ignoreCases).forEach((elementType) => {
         context(`when ${elementType} has HTML comment`, () => {
           it('keeps HTML comment', () => {
-            const $ = load(markdown.render(ignoreCases[elementType]))
-            const comments = extractComments($)
-            const code = $('code')
-
-            expect(comments).toHaveLength(0)
-            expect(code.text().trim()).toBe('<!-- code -->')
+            const doc = createDocument(
+              markdown.render(ignoreCases[elementType]),
+            )
+            expect(firstComment(doc)).toBeNull()
+            expect(doc.querySelector('code').textContent.trim()).toBe(
+              '<!-- code -->',
+            )
           })
         })
       })

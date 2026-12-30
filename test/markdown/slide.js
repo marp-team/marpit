@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import MarkdownIt from 'markdown-it'
 import { slide } from '../../src/markdown/slide'
 
@@ -16,14 +16,18 @@ describe('Marpit slide plugin', () => {
 
     it('renders <section> tag with number anchor', () => {
       // Empty content
-      const $ = load(markdown.render(''))
-      expect($('section#1')).toHaveLength(1)
+      const doc = createDocument(markdown.render(''))
+      expect(doc.querySelectorAll('section[id="1"]')).toHaveLength(1)
 
       // Multi page
-      const $multi = load(markdown.render(multiMd))
-      expect($multi('section')).toHaveLength(2)
-      expect($multi('section#1 > h1').text()).toBe('foo')
-      expect($multi('section#2 > h2').text()).toBe('bar')
+      const multiDoc = createDocument(markdown.render(multiMd))
+      expect(multiDoc.querySelectorAll('section')).toHaveLength(2)
+      expect(multiDoc.querySelector('section[id="1"] > h1').textContent).toBe(
+        'foo',
+      )
+      expect(multiDoc.querySelector('section[id="2"] > h2').textContent).toBe(
+        'bar',
+      )
     })
 
     it('maps corresponded line of slide', () => {
@@ -39,16 +43,16 @@ describe('Marpit slide plugin', () => {
     })
 
     it('ignores in #renderInline', () => {
-      const $ = load(md().renderInline(''))
-      expect($('section')).toHaveLength(0)
+      const doc = createDocument(md().renderInline(''))
+      expect(doc.querySelectorAll('section')).toHaveLength(0)
     })
 
     it('does not parse rulers that have in children of contents', () => {
-      const $list = load(markdown.render('* ---'))
-      expect($list('section')).toHaveLength(1)
+      const listDoc = createDocument(markdown.render('* ---'))
+      expect(listDoc.querySelectorAll('section')).toHaveLength(1)
 
-      const $quote = load(markdown.render('> ---'))
-      expect($quote('section')).toHaveLength(1)
+      const quoteDoc = createDocument(markdown.render('> ---'))
+      expect(quoteDoc.querySelectorAll('section')).toHaveLength(1)
     })
   })
 
@@ -56,12 +60,20 @@ describe('Marpit slide plugin', () => {
     const markdown = md({ attributes: { class: 'page', tabindex: -1 } })
 
     it('renders <section> tag with specified attributes', () => {
-      const $ = load(markdown.render(''))
-      expect($('section.page#1[tabindex=-1]')).toHaveLength(1)
+      const doc = createDocument(markdown.render(''))
+      expect(
+        doc.querySelectorAll('section.page[id="1"][tabindex="-1"]'),
+      ).toHaveLength(1)
 
-      const $multi = load(markdown.render(multiMd))
-      expect($multi('section.page#1[tabindex=-1] > h1').text()).toBe('foo')
-      expect($multi('section.page#2[tabindex=-1] > h2').text()).toBe('bar')
+      const multiDoc = createDocument(markdown.render(multiMd))
+      expect(
+        multiDoc.querySelector('section.page[id="1"][tabindex="-1"] > h1')
+          .textContent,
+      ).toBe('foo')
+      expect(
+        multiDoc.querySelector('section.page[id="2"][tabindex="-1"] > h2')
+          .textContent,
+      ).toBe('bar')
     })
   })
 
@@ -70,8 +82,8 @@ describe('Marpit slide plugin', () => {
       const markdown = md({ anchor: false })
 
       it('renders <section> tag without id attribute', () => {
-        const $ = load(markdown.render(''))
-        expect($('section:not([id])')).toHaveLength(1)
+        const doc = createDocument(markdown.render(''))
+        expect(doc.querySelectorAll('section:not([id])')).toHaveLength(1)
       })
     })
 
@@ -79,12 +91,18 @@ describe('Marpit slide plugin', () => {
       const markdown = (func) => md({ anchor: func })
 
       it('renders <section> tag with id provided by custom function', () => {
-        const $ = load(markdown((i) => `page${i + 1}`).render(''))
-        expect($('section#page1')).toHaveLength(1)
+        const doc = createDocument(markdown((i) => `page${i + 1}`).render(''))
+        expect(doc.querySelectorAll('section#page1')).toHaveLength(1)
 
-        const $multi = load(markdown((i) => (i + 1) * 2).render(multiMd))
-        expect($multi('section#2 > h1').text()).toBe('foo')
-        expect($multi('section#4 > h2').text()).toBe('bar')
+        const multiDoc = createDocument(
+          markdown((i) => (i + 1) * 2).render(multiMd),
+        )
+        expect(multiDoc.querySelector('section[id="2"] > h1').textContent).toBe(
+          'foo',
+        )
+        expect(multiDoc.querySelector('section[id="4"] > h2').textContent).toBe(
+          'bar',
+        )
       })
     })
   })
