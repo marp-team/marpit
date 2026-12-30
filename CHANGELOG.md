@@ -7,6 +7,10 @@
 - Upgrade Node.js and dependent packages ([#482](https://github.com/marp-team/marpit/pull/482))
 - Upgrade markdown-it to v15 ([#482](https://github.com/marp-team/marpit/pull/482))
 
+### Fixed
+
+- Improve comment parsing for edge cases such as consecutive or long comments
+
 ## v3.2.3 - 2026-09-04
 
 ### Changed
