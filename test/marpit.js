@@ -2,8 +2,8 @@ import { load } from 'cheerio'
 import dedent from 'dedent'
 import MarkdownIt from 'markdown-it'
 import postcss from 'postcss'
-import postcssNormalizeString from 'postcss-normalize-string' // cssnano
-import postcssOrderedValues from 'postcss-ordered-values' // cssnano
+import postcssNormalizeString from 'postcss-normalize-string'
+import postcssOrderedValues from 'postcss-ordered-values'
 import { Marpit, ThemeSet } from '../src/index'
 import { normalizeSelectorsInCss } from './_supports/selector_normalizer'
 
@@ -27,6 +27,13 @@ describe('Marpit', () => {
 
         expect(html).not.toContain('<b>')
         expect(mdSpy).toHaveBeenCalledWith(mdText, expect.anything())
+      })
+
+      it('preserves bare domain links when linkification is enabled', () => {
+        const markdown = { linkify: true }
+        expect(new Marpit({ markdown }).render('example.com').html).toContain(
+          'href="http://example.com"',
+        )
       })
 
       it('wraps markdown-it instance created by passed arguments', () => {
